@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BIBLE ARENA</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6fb;color:#172554;font-family:Arial}
+header{background:#172554;color:white;text-align:center;padding:25px}
+header h1{color:#facc15;font-size:30px;margin:5px}
+main{max-width:600px;margin:25px auto;padding:12px}
+.card{background:white;border-radius:16px;padding:20px;margin-bottom:18px;box-shadow:0 4px 15px #0001}
+h2{margin-top:0}
+input,button{width:100%;padding:14px;margin:7px 0;border-radius:9px;font-size:16px}
+input{border:1px solid #cbd5e1}
+button{border:0;background:#1d4ed8;color:white;font-weight:bold}
+button:active{opacity:.7}
+.secondary{background:#475569}
+.gold{background:#ca8a04}
+.hidden{display:none}
+.small{font-size:13px;color:#64748b}
+</style>
+</head>
+<body>
+<header>
+<h1>⚔ BIBLE ARENA</h1>
+<p>THE ULTIMATE BIBLE QUIZ BATTLE</p>
+</header>
+<main>
+<section class="card" id="home">
+<h2>Welcome, Bible Champion!</h2>
+<p>Enter your name to continue.</p>
+<input id="playerName" placeholder="Your name">
+<button onclick="showHost()">CREATE GAME (HOST)</button>
+<button class="secondary" onclick="showJoin()">JOIN GAME</button>
+</section>
+
+<section class="card hidden" id="host">
+<h2>Host Dashboard</h2>
+<input id="hostName" placeholder="Host name">
+<button onclick="createGame()">Create Room</button>
+<button class="secondary" onclick="backHome()">Back</button>
+</section>
+
+<section class="card hidden" id="join">
+<h2>Join Bible Battle</h2>
+<input id="joinName" placeholder="Your name">
+<input id="roomCode" placeholder="Enter Room Code">
+<button onclick="joinGame()">JOIN NOW</button>
+<button class="secondary" onclick="backHome()">Back</button>
+</section>
+
+<section class="card hidden" id="lobby">
+<h2>Game Lobby</h2>
+<p>Room Code: <b id="showCode"></b></p>
+<div id="qr"></div>
+<h3>Players</h3>
+<div id="playerList">Waiting...</div>
+<button id="startButton" onclick="startGame()">START GAME</button>
+</section>
+
+<section class="card hidden" id="quiz">
+<h2 id="gameTitle">Get Ready!</h2>
+<h1 id="timer">5</h1>
+<h3 id="question"></h3>
+<div id="choices"></div>
+<p id="message"></p>
+<div id="answerResults"></div>
+<div id="leaderboard"></div>
+<button id="nextButton" onclick="nextQuestion()">NEXT QUESTION</button>
+</section>
+
+<section class="card hidden" id="createQuestions">
+<h2>Create Bible Questions</h2>
+<input id="qText" placeholder="Write your question">
+<input id="optA" placeholder="Option A">
+<input id="optB" placeholder="Option B">
+<input id="optC" placeholder="Option C">
+<input id="optD" placeholder="Option D">
+<input id="right" type="number" min="1" max="4" placeholder="Correct option (1-4)">
+<button onclick="saveQuestion()">ADD QUESTION</button>
+<p id="savedCount">0 questions added</p>
+</section>
+</main>
+<script>
+let questions=[];
+let players=[];
+let room="";
+let isHost=false;
+let current=0;
+let scores={};
+let answers={};
+let interval;
+
+function hideAll(){
+["home","host","join","lobby","quiz","createQuestions"].forEach(id=>
+document.getElementById(id).classList.add("hidden"));
+}
+function showHost(){
+hideAll();document.getElementById("host").classList.remove("hidden");
+}
+function showJoin(){
+hideAll();document.getElementById("join").classList.remove("hidden");
+}
+function backHome(){hideAll();document.getElementById("home").classList.remove("hidden")}
+function createGame(){
+let n=document.getElementById("hostName").value.trim();
+if(!n)return alert("Enter host name");
+isHost=true;room=Math.random().toString(36).slice(2,8).toUpperCase();
+players=[n];scores[n]=0;
+openLobby();
+}
+function joinGame(){
+let n=document.getElementById("joinName").value.trim();
+let c=document.getElementById("roomCode").value.trim().toUpperCase();
+if(!n||!c)return alert("Enter name and room code");
+alert("Firebase connection is required to join a real online room. We will connect it in the next step.");
+}
+function openLobby(){
+hideAll();document.getElementById("lobby").classList.remove("hidden");
+document.getElementById("showCode").textContent=room;
+document.getElementById("playerList").textContent=players.join(", ");
+document.getElementById("startButton").style.display=isHost?"block":"none";
+document.getElementById("createQuestions").classList.toggle("hidden",!isHost);
+}
+function saveQuestion(){
+let q=document.getElementById("qText").value.trim();
+let opts=["optA","optB","optC","optD"].map(id=>document.getElementById(id).value.trim());
+let right=Number(document.getElementById("right").value);
+if(!q||opts.some(x=>!x)||right<1||right>4)return alert("Fill all fields and correct option 1-4");
+questions.push({q,opts,right:right-1});
+document.getElementById("savedCount").textContent=questions.length+" questions added";
+["qText","optA","optB","optC","optD","right"].forEach(id=>document.getElementById(id).value="");
+}
+function startGame(){
+if(!questions.length)return alert("First add questions");
+current=0;showQuestion();
+}
+function showQuestion(){
+hideAll();document.getElementById("quiz").classList.remove("hidden");
+let q=questions[current];answers={};
+document.getElementById("gameTitle").textContent="Question "+(current+1);
+document.getElementById("question").textContent=q.q;
+document.getElementById("choices").innerHTML="";
+document.getElementById("message").textContent="Read the question!";
+document.getElementById("answerResults").innerHTML="";
+document.getElementById("leaderboard").innerHTML="";
+document.getElementById("nextButton").style.display="none";
+countdown(5,()=>{
+document.getElementById("choices").innerHTML=q.opts.map((o,i)=>
+`<button onclick="answer(${i})">${"ABCD"[i]}. ${o}</button>`).join("");
+document.getElementById("message").textContent="Answer within 20 seconds!";
+countdown(20,showResults);
+});
+}
+function countdown(sec,done){
+clearInterval(interval);let t=sec;
+document.getElementById("timer").textContent=t;
+interval=setInterval(()=>{
+t--;document.getElementById("timer").textContent=t;
+if(t<=0){clearInterval(interval);done()}
+},1000);
+}
+function answer(i){
+let name=document.getElementById("playerName").value.trim()||"Player";
+if(answers[name]!==undefined)return;
+answers[name]={choice:i,time:Date.now()};
+document.querySelectorAll("#choices button").forEach(b=>b.disabled=true);
+document.getElementById("message").textContent="Answer submitted!";
+}
+function showResults(){
+let q=questions[current];
+Object.entries(answers).forEach(([name,a])=>{
+if(a.choice===q.right){
+let seconds=Math.max(0,(Date.now()-a.time)/1000);
+scores[name]=(scores[name]||0)+Math.max(1,Math.round(1000-seconds*40));
+}
+});
+document.getElementById("gameTitle").textContent="Answer Results";
+document.getElementById("choices").innerHTML=q.opts.map((o,i)=>
+`<p>${"ABCD"[i]}. ${o} ${i===q.right?"✓ Correct":""}</p>`).join("");
+document.getElementById("answerResults").innerHTML=
+"<h3>Player Answers</h3>"+Object.entries(answers).map(([n,a])=>
+`<p>${n}: Option ${"ABCD"[a.choice]}</p>`).join("");
+let sorted=Object.entries(scores).sort((a,b)=>b[1]-a[1]);
+document.getElementById("leaderboard").innerHTML="<h3>🏆 Leaderboard</h3>"+
+sorted.map(([n,s],i)=>`<p>${i+1}. ${n} — ${s} points</p>`).join("");
+document.getElementById("nextButton").style.display=isHost?"block":"none";
+}
+function nextQuestion(){
+current++;
+if(current>=questions.length){
+document.getElementById("gameTitle").textContent="🏆 Game Finished!";
+document.getElementById("question").textContent="Final Leaderboard";
+document.getElementById("choices").innerHTML="";
+document.getElementById("nextButton").style.display="none";
+return;
+}
+showQuestion();
+}
+</script>
+</body>
+</html>
