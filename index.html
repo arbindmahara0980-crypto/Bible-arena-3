@@ -162,10 +162,26 @@ async function submitAnswer(index){
  [...$("options").children].forEach((b,i)=>{b.disabled=true;if(i===index)b.classList.add("selected")});
 }
 async function finishQuestion(){
- if(!isHost||!roomData)return;const q=roomData.questions[roomData.current],answers=roomData.answers?.[roomData.current]||{},players=roomData.players||{};
- const updates={};for(const [pid,a] of Object.entries(answers)){if(a.choice===q.correct){const pts=Math.max(100,Math.round(1000-Math.min(20,Number(a.elapsed)||20)*45));updates[`players/${pid}/score`]=(players[pid]?.score||0)+pts;}}
- if(Object.keys(updates).length)await update(ref(db,`rooms/${roomId}`),updates);
- await update(ref(db,`rooms/${roomId}`),{phase:"results",phaseEndsAt:0});
+ if(!isHost||!roomId)return;
+ const roomRef=ref(db,`rooms/${roomId}`);
+ // Atomic phase transition: only the first timer callback can score this question.
+ await runTransaction(roomRef,current=>{
+  if(!current || current.status!=="playing" || current.phase!=="answer") return;
+  const q=current.questions?.[current.current];
+  if(!q) return;
+  const answers=current.answers?.[current.current]||{};
+  current.players=current.players||{};
+  for(const [pid,a] of Object.entries(answers)){
+   if(Number(a.choice)===Number(q.correct) && current.players[pid]){
+    const elapsed=Math.max(0,Math.min(20,Number(a.elapsed)||20));
+    const points=Math.max(100,Math.min(1000,Math.round(1000-elapsed*45)));
+    current.players[pid].score=(Number(current.players[pid].score)||0)+points;
+   }
+  }
+  current.phase="results";
+  current.phaseEndsAt=0;
+  return current;
+ },{applyLocally:false});
 }
 function showResults(q){const answers=roomData.answers?.[roomData.current]||{},players=roomData.players||{};let html="<h3>Player answers</h3>";for(const [pid,p] of Object.entries(players)){const a=answers[pid];html+=`<div class="player"><span>${escapeHtml(p.name)}: ${a?`Option ${"ABCD"[a.choice]} ${a.choice===q.correct?'<b class="good">✓ Correct</b>':'<b class="bad">✗ Wrong</b>'}`:"No answer"}</span><b>${p.score||0} pts</b></div>`}html+=`<p class="muted">Correct answer: <b class="good">${"ABCD"[q.correct]}. ${escapeHtml(q.options[q.correct])}</b></p>`;$("answerResults").innerHTML=html;$("answerResults").classList.remove("hidden")}
 $("nextQuestion").onclick=async()=>{if(!isHost)return;const next=Number(roomData.current)+1;if(next>=Object.keys(roomData.questions).length){await update(ref(db,"rooms/"+roomId),{status:"finished"});}else{await update(ref(db,`rooms/${roomId}`),{current:next,phase:"reveal",phaseEndsAt:Date.now()+5000});}};
