@@ -284,3 +284,7 @@ function showResults(q){
  const answers=roomData.answers?.[roomData.current]||{};
  const players=roomData.players||{};
  const counts=[0,1,2,3].map(i=>Object.values(answers).filte
+                            waitAuth().catch(error => {
+  console.error("Firebase Error:", error);
+  notice("Firebase Error: " + error.message);
+});
