@@ -118,4 +118,5 @@ try{app=initializeApp(firebaseConfig);auth=getAuth(app);db=getDatabase(app);onAu
 const params=new URLSearchParams(location.search);if(params.get("join")){$("roomCodeInput").value=params.get("join");show("joinSetup")}
 const oldRenderRoom=renderRoom;renderRoom=function(){oldRenderRoom();startButton()};
 </script>
-</body></html>
+</body>
+</html>
