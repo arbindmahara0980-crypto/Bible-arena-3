@@ -283,8 +283,50 @@ async function finishQuestion(){
 function showResults(q){
  const answers=roomData.answers?.[roomData.current]||{};
  const players=roomData.players||{};
- const counts=[0,1,2,3].map(i=>Object.values(answers).filte
-   waitAuth().catch(error => {
-  console.error("Firebase Error:", error);
-  notice("Firebase Error: " + error.message);
-});
+ const counts=[0,1,2,3].map(i=>Object.values(answers).filter(a=>Number(a.choice)===i).length);
+ const max=Math.max(1,...counts);
+ let html='<h3>🕯️ Anonymous Candle Report</h3><p class="muted small">Each candle represents one answer option. The tallest candle received the most clicks.</p><div class="candle-grid">';
+ for(let i=0;i<4;i++){
+  const height=34+Math.round((counts[i]/max)*100);
+  const leading=counts[i]===Math.max(...counts)&&counts[i]>0;
+  html+=`<div class="candle-card ${leading?"leading":""}"><div class="candle-stage"><div class="candle" style="height:${height}px"><div class="flame"></div></div></div><div class="candle-label">Option ${"ABCD"[i]}</div><div class="candle-count">${counts[i]}</div><div class="candle-option">${escapeHtml(q.options[i])}</div>${Number(q.correct)===i?'<span class="correct-tag">✓ CORRECT</span>':""}</div>`;
+ }
+ html+='</div>';
+ const answered=Object.keys(answers).length,notAnswered=Math.max(0,Object.keys(players).length-answered);
+ html+=`<div class="status">Total answers: <b>${answered}</b> · No answer: <b>${notAnswered}</b></div>`;
+ html+=`<p class="good"><b>Correct answer: ${"ABCD"[q.correct]}. ${escapeHtml(q.options[q.correct])}</b></p>`;
+ const ranked=Object.entries(players).sort((a,b)=>(Number(b[1].score)||0)-(Number(a[1].score)||0));
+ html+='<h3>🏆 Leaderboard</h3>';
+ html+=ranked.map(([pid,p],i)=>`<div class="player"><span>${i+1}. ${escapeHtml(p.emoji||"🎮")} ${escapeHtml(p.name||"Player")}</span><b>${p.score||0} pts</b></div>`).join("");
+ $("answerResults").innerHTML=html;$("answerResults").classList.remove("hidden");
+}
+$("nextQuestion").onclick=async()=>{
+ if(!isHost)return;
+ const next=Number(roomData.current)+1;
+ if(next>=Object.keys(roomData.questions).length){await update(ref(db,"rooms/"+roomId),{status:"finished"})}
+ else{await update(ref(db,`rooms/${roomId}`),{current:next,phase:"reveal",phaseEndsAt:Date.now()+5000})}
+};
+function renderEnd(){
+ show("endPanel");
+ if(isHost){
+  $("finalScores").classList.remove("hidden");$("playerEndMessage").classList.add("hidden");
+  const ps=Object.values(roomData.players||{}).sort((a,b)=>(b.score||0)-(a.score||0));
+  $("finalScores").innerHTML=ps.map((p,i)=>`<div class="player"><span>${i+1}. ${escapeHtml(p.emoji||"🎮")} ${escapeHtml(p.name)}</span><b>${p.score||0} pts</b></div>`).join("");
+ }else{$("finalScores").classList.add("hidden");$("playerEndMessage").classList.remove("hidden")}
+}
+$("homeButton").onclick=()=>{stopListeners();roomId=null;roomData=null;show("home")};
+$("leaveRoom").onclick=async()=>{
+ if(roomId&&uid){if(isHost)await update(ref(db,`rooms/${roomId}`),{status:"finished"});else await remove(ref(db,`rooms/${roomId}/players/${uid}`))}
+ stopListeners();roomId=null;roomData=null;show("home");
+};
+$("likeButton").onclick=async()=>{
+ if(!db){alert("Please wait until Firebase connects.");return}
+ if(roomId){await runTransaction(ref(db,`rooms/${roomId}/likes`),n=>(Number(n)||0)+1)}
+ else{$("likeCount").textContent=Number($("likeCount").textContent||0)+1}
+};
+const params=new URLSearchParams(location.search);
+if(params.get("join")){$("roomCodeInput").value=params.get("join");show("joinSetup")}
+try{await waitAuth()}catch(e){notice("Firebase connection failed: "+(e.message||e)+". Check Authentication and Database Rules in Firebase.");console.error(e)}
+</script>
+</body>
+</html>
