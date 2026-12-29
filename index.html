@@ -114,7 +114,7 @@ import {getDatabase,ref,set,get,update,onValue,remove} from "https://www.gstatic
 
 /* तपाईंको Firebase project को config */
 const firebaseConfig={
- apiKey:"AIzaSyDGLoIjemmdU_FGN2dsTG5kPLexi4os5Q",
+ apiKey:"AIzaSyDGLoIjemmdU_FGN2dswTG5kPLexi4os5Q",
  authDomain:"bible-arena-f1b53.firebaseapp.com",
  databaseURL:"https://bible-arena-f1b53-default-rtdb.asia-southeast1.firebasedatabase.app",
  projectId:"bible-arena-f1b53",
@@ -265,7 +265,8 @@ function startTimer(){
  if(timerId)clearInterval(timerId);
  timerId=setInterval(async()=>{
   if(!roomData||!isHost||roomData.status!=="playing"||transitionBusy)return;
-  const remaining=Number(roomData.phaseEndsAt||0)-Date.now();
+  const
+remaining=Number(roomData.phaseEndsAt||0)-Date.now();
   if(roomData.phase==="reveal"&&remaining<=0){
    transitionBusy=true;try{await update(ref(db,"rooms/"+roomId),{phase:"answer",phaseEndsAt:Date.now()+20000});}catch(e){message(errText(e),"bad");}finally{transitionBusy=false;}
   }else if(roomData.phase==="answer"){
